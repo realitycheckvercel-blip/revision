@@ -37,7 +37,11 @@ jobs:
         env:
           GITHUB_PAGES: "true"
 
+      # enablement flips the Pages source to GitHub Actions automatically, so
+      # the site stops being served as Jekyll-rendered README markdown.
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
