@@ -1,5 +1,7 @@
 # Revison
 
+**Live: https://realitycheckvercel-blip.github.io/revision/**
+
 Context restore for humans. Load yesterday back in three minutes.
 
 Evening: dump what you did. Morning: get a brief plus a few recall checks, so you find out
@@ -68,8 +70,17 @@ own key.
 
 ## Deploying (free)
 
-Push to GitHub, import the repo at [vercel.com/new](https://vercel.com/new), accept the defaults.
-Nothing to configure: no environment variables, no database, no build secrets.
+**GitHub Pages** — already wired up. `.github/workflows/deploy.yml` builds a static export and
+publishes it on every push to `main`. One-time setup: repo **Settings → Pages → Source →
+GitHub Actions**. Nothing else; there are no environment variables or secrets to add, because
+there is no server.
+
+The export sets `basePath: /revision` only when `GITHUB_PAGES=true`, so local `npm run dev`
+still runs at `http://localhost:3000` with no prefix. `public/.nojekyll` stops Pages' Jekyll
+step from discarding the `_next/` bundle.
+
+**Vercel** — alternatively, import the repo at [vercel.com/new](https://vercel.com/new) and
+accept the defaults.
 
 ## Architecture
 
