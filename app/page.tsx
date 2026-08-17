@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { type AutoLogResult, autoLog } from "@/lib/autolog";
 import { applyReview, forecast, recallProbability } from "@/lib/memory";
 import { BUCKET_COLOR, bucketOf, formatProbability } from "@/lib/srs";
 import { activity, dueCount, streak } from "@/lib/stats";
@@ -21,8 +22,10 @@ export default function MorningPage() {
   const [at, setAt] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoLogged, setAutoLogged] = useState<AutoLogResult[]>([]);
 
-  useEffect(() => {
+  function load() {
     const s = storage.getSessions();
     setSessions(s);
     setSession(s[0] ?? null);
@@ -30,7 +33,34 @@ export default function MorningPage() {
     setReviews(storage.getReviews());
     setSettings(storage.getSettings());
     setQueue(storage.getDueItems(today(), PROBES_PER_DAY));
+  }
+
+  useEffect(() => {
+    load();
     setReady(true);
+
+    // Any finished day the extension captured but that was never written up
+    // gets summarised right here, without the user asking. Opening the app is
+    // the only action they should have to take.
+    let cancelled = false;
+    (async () => {
+      const s = storage.getSettings();
+      if (!s.autoLog) return;
+      setAutoBusy(true);
+      try {
+        const logged = await autoLog(s);
+        if (cancelled || logged.length === 0) return;
+        setAutoLogged(logged);
+        load();
+      } finally {
+        if (!cancelled) setAutoBusy(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const rate = useCallback(
@@ -150,6 +180,20 @@ export default function MorningPage() {
           </div>
         )}
       </div>
+
+      {autoBusy && (
+        <div className="notice">
+          <span className="spin" />
+          Writing up what you did — you did not have to ask.
+        </div>
+      )}
+
+      {autoLogged.map((l) => (
+        <div className="notice ok" key={l.date}>
+          <strong>Logged {l.date} for you.</strong> {l.freshCount} new
+          {l.freshCount === 1 ? " item" : " items"}. {l.summary}
+        </div>
+      ))}
 
       {target && target.atRisk.length > 0 && (
         <div className="notice">

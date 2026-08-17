@@ -16,6 +16,7 @@ const CHAT_LIMIT = 40;
 
 export const DEFAULT_SETTINGS: Settings = {
   about: "",
+  autoLog: true,
   assistantName: "Friday",
   openRouterKey: "",
   // 1M context and free — a day of captured browsing plus a video transcript
@@ -24,7 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   targetDate: "",
   targetLabel: "Interview",
   dailyMinutes: 5,
-  profileId: "study",
+  profileId: "auto",
   customProfileName: "Custom",
   customInstruction: "",
   aiProvider: "openrouter",

@@ -375,6 +375,21 @@ export default function SettingsPage() {
         <div className="card-head">
           <h2>What you are tracking</h2>
         </div>
+        <div className="row spread" style={{ marginBottom: 18 }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: 14 }}>Write up finished days on their own</div>
+            <div className="faint">
+              Opening the app is the only action needed — yesterday is already summarised by the
+              time you look. Turn this off to log manually from Tonight.
+            </div>
+          </div>
+          <button
+            className={`switch ${s.autoLog ? "on" : ""}`}
+            onClick={() => update({ autoLog: !s.autoLog })}
+            aria-label={s.autoLog ? "Disable automatic logging" : "Enable automatic logging"}
+          />
+        </div>
+
         <div className="field">
           <select
             value={s.profileId}
@@ -382,12 +397,14 @@ export default function SettingsPage() {
           >
             {PROFILE_LIST.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {p.id === "auto" ? "Automatic — work it out from my day" : p.name}
               </option>
             ))}
           </select>
           <p className="faint" style={{ marginTop: 8 }}>
-            Changes how your day gets broken up and what kind of recall questions you get.
+            Leave this automatic. It reads the mix of what you actually did — reading, watching,
+            dashboards, code — and adapts per day, so a study day and a build day are handled
+            differently without you switching anything.
           </p>
         </div>
 

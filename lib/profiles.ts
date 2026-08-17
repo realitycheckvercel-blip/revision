@@ -1,6 +1,18 @@
 import type { Profile, ProfileId } from "./types";
 
 export const PROFILES: Record<ProfileId, Profile> = {
+  auto: {
+    id: "auto",
+    name: "Whatever I did",
+    itemNoun: "thing",
+    recallMode: "quiz",
+    placeholder: "anything the browser could not see",
+    instruction:
+      "Their day may mix several kinds of work — studying, building, screening, reading. " +
+      "Do not force it into one shape. Judge each item on its own: something they learned " +
+      "becomes a concept with a recall question; something they did becomes an activity; " +
+      "something they looked up becomes a reference. A single day can produce all three.",
+  },
   study: {
     id: "study",
     name: "Study / interview prep",
@@ -62,5 +74,36 @@ export const PROFILES: Record<ProfileId, Profile> = {
 export const PROFILE_LIST = Object.values(PROFILES);
 
 export function getProfile(id: ProfileId): Profile {
-  return PROFILES[id] ?? PROFILES.study;
+  return PROFILES[id] ?? PROFILES.auto;
+}
+
+/**
+ * Works out what kind of day it was from what was actually captured, weighted by
+ * time spent — so the user never has to declare a mode up front, and a day that
+ * changes shape halfway through is not forced into the wrong one.
+ */
+export function detectProfile(
+  pages: Array<{ archetype: string; activeSeconds: number }>,
+): ProfileId {
+  if (pages.length === 0) return "auto";
+
+  const weight: Record<string, number> = {};
+  let total = 0;
+  for (const p of pages) {
+    const s = p.activeSeconds || 0;
+    weight[p.archetype] = (weight[p.archetype] ?? 0) + s;
+    total += s;
+  }
+  if (total === 0) return "auto";
+
+  const share = (k: string) => (weight[k] ?? 0) / total;
+  const learning = share("article") + share("video");
+  const doing = share("dashboard") + share("code");
+
+  // Only commit to a mode when the day clearly leans one way; a mixed day is
+  // better served by the general instruction than by the wrong specialist one.
+  if (learning > 0.65) return "study";
+  if (doing > 0.65) return "work";
+  if (share("social") + share("video") > 0.7) return "media";
+  return "auto";
 }

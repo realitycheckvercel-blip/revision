@@ -1,4 +1,5 @@
-export type ProfileId = "study" | "work" | "research" | "media" | "custom";
+/** "auto" is not a mode — it means infer the mode from what they actually did. */
+export type ProfileId = "auto" | "study" | "work" | "research" | "media" | "custom";
 
 export type RecallMode = "quiz" | "resume" | "thread" | "none";
 
@@ -100,6 +101,8 @@ export interface Settings {
    * assistant says is filtered through this — without it, advice is generic.
    */
   about: string;
+  /** Summarise finished days on open, with no button press. On by default. */
+  autoLog: boolean;
   /** What the assistant calls itself. */
   assistantName: string;
   openRouterKey: string;

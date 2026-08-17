@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { getAdapter, hasProvider } from "@/lib/ai";
+import { hasProvider } from "@/lib/ai";
 import {
   ARCHETYPE_LABEL,
   type CapturedPage,
@@ -10,12 +10,10 @@ import {
   formatMinutes,
   requestCapture,
 } from "@/lib/capture";
-import { PROMPT_VERSION } from "@/lib/ai/prompt";
-import { reinforce, splitNewFromRepeat } from "@/lib/dedupe";
-import { INITIAL_HALF_LIFE } from "@/lib/memory";
-import { getProfile } from "@/lib/profiles";
-import { addDays, storage, today, uid } from "@/lib/storage/local";
-import type { Item, Session, Settings, SummaryResult } from "@/lib/types";
+import { ingestDay } from "@/lib/ingest";
+import { detectProfile, getProfile } from "@/lib/profiles";
+import { storage, today } from "@/lib/storage/local";
+import type { Session, Settings, SummaryResult } from "@/lib/types";
 
 interface Saved {
   result: SummaryResult;
@@ -70,7 +68,10 @@ export default function TonightPage() {
 
   if (!settings) return null;
 
-  const profile = getProfile(settings.profileId);
+  // With the profile on automatic, the day itself decides the shape.
+  const profileId =
+    settings.profileId === "auto" ? detectProfile(pages) : settings.profileId;
+  const profile = getProfile(profileId);
   const displayName =
     settings.profileId === "custom" ? settings.customProfileName || "Custom" : profile.name;
   // Was hard-coded to gemini/ollama and silently treated OpenRouter as "ready"
@@ -95,65 +96,13 @@ export default function TonightPage() {
     setBusy(true);
     setError("");
     try {
-      const knownBefore = storage.getItems();
-      const result = await getAdapter(settings).summarize({
-        rawText: dump,
-        profile,
-        extraInstruction: settings.profileId === "custom" ? settings.customInstruction : undefined,
-        knownLabels: knownBefore.map((i) => i.label),
-      });
-
-      const day = today();
-      const prior = storage.getSessionByDate(day);
-
-      const session: Session = {
-        id: prior?.id ?? uid(),
-        profileId: settings.profileId,
-        date: day,
-        createdAt: prior?.createdAt ?? new Date().toISOString(),
-        rawText: prior ? `${prior.rawText}\n\n---\n\n${dump}` : dump,
-        summary: result.summary,
-        stopPoint: result.stopPoint,
-        nextActions: result.nextActions,
-        promptVersion: PROMPT_VERSION,
-        model:
-          settings.aiProvider === "gemini"
-            ? settings.geminiModel
-            : settings.aiProvider === "ollama"
-              ? settings.ollamaModel
-              : settings.openRouterModel,
-      };
-      storage.saveSession(session);
-
-      // The model reuses known labels, so this now catches only the cases it
-      // missed — a cheap safety net rather than the primary mechanism.
-      const { fresh, repeats } = splitNewFromRepeat(result.items, knownBefore);
-
-      repeats.forEach(({ existing: prev, incoming }) => {
-        const updated = reinforce(prev, incoming.body);
-        if (updated !== prev) storage.updateItem(updated);
-      });
-
-      const items: Item[] = fresh.map((i) => ({
-        id: uid(),
-        sessionId: session.id,
-        kind: i.kind,
-        label: i.label,
-        body: i.body,
-        question: i.question,
-        answer: i.answer,
-        halfLifeDays: INITIAL_HALF_LIFE,
-        lastReviewedAt: null,
-        nextReviewAt: addDays(day, 1),
-      }));
-      storage.saveItems(items);
-
+      const res = await ingestDay(dump, today(), settings, profileId);
       setSaved({
-        result,
-        freshCount: items.length,
-        repeatLabels: repeats.map((r) => r.existing.label),
+        result: res.result,
+        freshCount: res.freshCount,
+        repeatLabels: res.repeatLabels,
       });
-      setExisting(session);
+      setExisting(res.session);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
