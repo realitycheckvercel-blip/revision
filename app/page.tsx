@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { type AutoLogResult, autoLog } from "@/lib/autolog";
+import { type Coverage, coverage, revertDay } from "@/lib/ledger";
 import { applyReview, forecast, recallProbability } from "@/lib/memory";
 import { BUCKET_COLOR, bucketOf, formatProbability } from "@/lib/srs";
 import { activity, dueCount, streak } from "@/lib/stats";
@@ -24,6 +25,7 @@ export default function MorningPage() {
   const [done, setDone] = useState(false);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoLogged, setAutoLogged] = useState<AutoLogResult[]>([]);
+  const [cov, setCov] = useState<Coverage | null>(null);
 
   function load() {
     const s = storage.getSessions();
@@ -33,6 +35,7 @@ export default function MorningPage() {
     setReviews(storage.getReviews());
     setSettings(storage.getSettings());
     setQueue(storage.getDueItems(today(), PROBES_PER_DAY));
+    setCov(coverage());
   }
 
   useEffect(() => {
@@ -191,9 +194,61 @@ export default function MorningPage() {
       {autoLogged.map((l) => (
         <div className="notice ok" key={l.date}>
           <strong>Logged {l.date} for you.</strong> {l.freshCount} new
-          {l.freshCount === 1 ? " item" : " items"}. {l.summary}
+          {l.freshCount === 1 ? " item" : " items"}. {l.summary}{" "}
+          <button
+            className="sm ghost"
+            style={{ marginLeft: 6 }}
+            onClick={() => {
+              if (!confirm(`Remove the write-up for ${l.date} and everything it created?`)) return;
+              revertDay(l.date);
+              setAutoLogged((prev) => prev.filter((x) => x.date !== l.date));
+              load();
+            }}
+          >
+            Not right — remove it
+          </button>
         </div>
       ))}
+
+      {cov && (cov.missing.length > 0 || cov.unseen.length > 0) && (
+        <div className="card span">
+          <div className="card-head">
+            <h2>Days it could not record</h2>
+            <span className="mono">
+              {cov.logged} logged · {cov.quiet} quiet · last {cov.window} days
+            </span>
+          </div>
+          <p className="faint" style={{ marginTop: 0 }}>
+            Written down rather than skipped quietly, so you always know what it has and what it
+            does not. Anything retryable is tried again next time you open this.
+          </p>
+          {cov.missing.slice(0, 6).map((m) => (
+            <div className="item" key={m.date}>
+              <span className="dot" style={{ background: "var(--weak)" }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="item-label">{m.date}</div>
+                <div className="item-body">{m.reason ?? "Unknown problem"}</div>
+              </div>
+              <span className="tag">
+                {m.attempts} {m.attempts === 1 ? "try" : "tries"}
+              </span>
+            </div>
+          ))}
+          {cov.unseen.length > 0 && (
+            <div className="item">
+              <span className="dot hollow" />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="item-label">
+                  {cov.unseen.length} day{cov.unseen.length === 1 ? "" : "s"} never looked at
+                </div>
+                <div className="item-body">
+                  Older than the extension&rsquo;s record, or the app was not opened in time.
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {target && target.atRisk.length > 0 && (
         <div className="notice">

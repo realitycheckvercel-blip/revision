@@ -1,5 +1,6 @@
 import { sanitizeKey } from "../ai/keys";
 import { recallProbability } from "../memory";
+import type { DayRecord } from "../ledger";
 import type { ChatMessage, Item, Outcome, Review, Session, Settings } from "../types";
 import type { StorageAdapter } from "./types";
 
@@ -9,6 +10,7 @@ const KEYS = {
   items: "revison.items",
   reviews: "revison.reviews",
   chat: "revison.chat",
+  ledger: "revison.ledger",
 } as const;
 
 /** Conversation turns kept. Enough for real continuity, bounded for prompt size. */
@@ -169,6 +171,27 @@ class LocalAdapter implements StorageAdapter {
     write(KEYS.chat, []);
   }
 
+  getLedger(): Record<string, DayRecord> {
+    return read<Record<string, DayRecord>>(KEYS.ledger, {});
+  }
+
+  saveLedger(ledger: Record<string, DayRecord>): void {
+    write(KEYS.ledger, ledger);
+  }
+
+  deleteSession(id: string): void {
+    write(KEYS.sessions, this.getSessions().filter((s) => s.id !== id));
+  }
+
+  deleteItemsForSession(sessionId: string): void {
+    const keep = this.getItems().filter((i) => i.sessionId !== sessionId);
+    const removed = new Set(
+      this.getItems().filter((i) => i.sessionId === sessionId).map((i) => i.id),
+    );
+    write(KEYS.items, keep);
+    write(KEYS.reviews, this.getReviews().filter((r) => !removed.has(r.itemId)));
+  }
+
   exportAll(): string {
     return JSON.stringify(
       {
@@ -178,6 +201,7 @@ class LocalAdapter implements StorageAdapter {
         items: this.getItems(),
         reviews: this.getReviews(),
         chat: this.getChat(),
+        ledger: this.getLedger(),
       },
       null,
       2,
@@ -190,6 +214,7 @@ class LocalAdapter implements StorageAdapter {
     if (data.items) write(KEYS.items, data.items);
     if (data.reviews) write(KEYS.reviews, data.reviews);
     if (data.chat) write(KEYS.chat, data.chat);
+    if (data.ledger) write(KEYS.ledger, data.ledger);
   }
 
   wipeAll(): void {

@@ -1,3 +1,4 @@
+import type { DayRecord } from "../ledger";
 import type { ChatMessage, Item, Outcome, Review, Session, Settings } from "../types";
 
 /**
@@ -22,6 +23,11 @@ export interface StorageAdapter {
 
   recordReview(itemId: string, outcome: Outcome, predicted?: number): Review;
   getReviews(): Review[];
+
+  getLedger(): Record<string, DayRecord>;
+  saveLedger(ledger: Record<string, DayRecord>): void;
+  deleteSession(id: string): void;
+  deleteItemsForSession(sessionId: string): void;
 
   getChat(): ChatMessage[];
   saveChat(messages: ChatMessage[]): void;
